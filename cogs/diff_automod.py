@@ -11,6 +11,7 @@ from typing import Optional
 
 import discord
 from discord.ext import commands, tasks
+from utils.owner_access import is_server_owner
 
 # In-memory dedup caches — prevents duplicate log entries caused by Discord
 # replaying gateway events after the bot reconnects following a Pi freeze.
@@ -92,7 +93,7 @@ def _utcnow() -> datetime:
 
 
 def _is_staff(member: discord.Member) -> bool:
-    if member.guild_permissions.administrator:
+    if is_server_owner(member) or member.guild_permissions.administrator:
         return True
     return any(r.id in STAFF_ROLE_IDS for r in member.roles)
 

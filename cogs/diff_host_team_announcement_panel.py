@@ -6,6 +6,7 @@ from pathlib import Path
 
 import discord
 from discord.ext import commands
+from utils.owner_access import is_server_owner
 
 # =========================================================
 # CONFIG
@@ -170,7 +171,7 @@ def suggest_announcement_type(body: str, title: str = "") -> str:
 
 
 def user_is_manager(member: discord.Member) -> bool:
-    if member.guild_permissions.administrator or member.guild_permissions.manage_guild:
+    if is_server_owner(member) or member.guild_permissions.administrator or member.guild_permissions.manage_guild:
         return True
     if MANAGER_ROLE_IDS:
         role_ids = {role.id for role in member.roles}

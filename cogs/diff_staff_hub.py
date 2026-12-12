@@ -13,6 +13,7 @@ from typing import Optional
 
 import discord
 from discord.ext import commands
+from utils.owner_access import is_server_owner
 
 STAFF_DASHBOARD_CHANNEL_ID = 1485273802391814224
 
@@ -31,7 +32,9 @@ ACTIVITY_FILE   = os.path.join(DATA_DIR, "diff_activity_stats.json")
 
 
 def _is_staff(member: discord.Member) -> bool:
-    return member.guild_permissions.administrator or any(r.id in STAFF_ROLE_IDS for r in member.roles)
+    return is_server_owner(member) or member.guild_permissions.administrator or any(
+        r.id in STAFF_ROLE_IDS for r in member.roles
+    )
 
 
 def _load(path: str, default=None):

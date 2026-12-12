@@ -12,6 +12,7 @@ from typing import Optional
 
 import discord
 from discord.ext import commands
+from utils.owner_access import is_server_owner
 
 # =========================================================
 # CONFIG
@@ -101,7 +102,7 @@ def _ts() -> str:
 
 
 def _is_color_team(member: discord.Member) -> bool:
-    if member.guild_permissions.administrator or member.guild_permissions.manage_channels:
+    if is_server_owner(member) or member.guild_permissions.administrator or member.guild_permissions.manage_channels:
         return True
     return any(r.id == COLOR_TEAM_ROLE_ID for r in member.roles)
 

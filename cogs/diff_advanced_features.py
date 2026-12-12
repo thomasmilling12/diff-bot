@@ -44,6 +44,7 @@ from zoneinfo import ZoneInfo
 
 import discord
 from discord.ext import commands, tasks
+from utils.owner_access import is_server_owner
 
 _EST_TZ = ZoneInfo("America/New_York")
 
@@ -149,7 +150,9 @@ def _brand(embed: discord.Embed) -> discord.Embed:
 
 
 def _is_staff(member: discord.Member) -> bool:
-    return any(r.id in {_LEADER(), _CO_LEADER(), _MANAGER(), _HOST()} for r in member.roles)
+    return is_server_owner(member) or any(
+        r.id in {_LEADER(), _CO_LEADER(), _MANAGER(), _HOST()} for r in member.roles
+    )
 
 
 _SYMBOL_RE = re.compile(r"^[^A-Za-z0-9]")

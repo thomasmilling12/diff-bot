@@ -7,6 +7,7 @@ from typing import Optional
 
 import discord
 from discord.ext import commands
+from utils.owner_access import is_server_owner
 
 # =========================================================
 # CONFIG
@@ -90,7 +91,7 @@ def _warn_count(guild_id: int, user_id: int) -> int:
 
 
 def _is_staff(member: discord.Member) -> bool:
-    if member.guild_permissions.administrator:
+    if is_server_owner(member) or member.guild_permissions.administrator:
         return True
     return any(r.id in STAFF_ROLE_IDS for r in member.roles)
 

@@ -4,6 +4,7 @@ import sys
 
 import discord
 from discord.ext import commands
+from utils.owner_access import is_server_owner
 
 GUILD_ID              = 850386896509337710
 HOST_PANEL_CHANNEL_ID = 1485840926612918383
@@ -181,7 +182,7 @@ class HostMeetControlView(discord.ui.View):
         self.add_item(_EndMeetBtn())
 
     def _has_access(self, user: discord.Member) -> bool:
-        if user.guild_permissions.administrator or user.guild_permissions.manage_guild:
+        if is_server_owner(user) or user.guild_permissions.administrator or user.guild_permissions.manage_guild:
             return True
         return any(r.id == HOST_ROLE_ID for r in user.roles)
 

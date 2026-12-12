@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 import discord
 from utils import reminder_layouts
+from utils.owner_access import is_server_owner
 
 NAMES = {
     "_hrsvp_uid", "_hrsvp_reset", "_hrsvp_build_header_embed", "_hrsvp_build_meet_embed",
@@ -50,6 +51,7 @@ class HostAvailabilityTests(unittest.IsolatedAsyncioTestCase):
             "_hrsvp_entry_ts": lambda entry: entry.get("ts"),
             "_this_week_weekday_ts": lambda *args: 2200, "_parse_meet_ts": lambda *args: 2200,
             "_hrel_track_rsvp": Mock(),
+            "_is_server_owner": is_server_owner,
             "_readable_host": lambda guild, uid: f"Host {uid}",
         }
         exec(compile(module, "bot.py", "exec"), self.ns)

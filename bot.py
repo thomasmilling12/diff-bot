@@ -29,6 +29,8 @@ from discord.ext import commands, tasks
 from utils import reminder_layouts as _reminder_ui
 from utils.activity_pause import ActivityPause, symbol_domain as _paused_activity_domain
 from utils import join_pause as _join_pause
+from utils.owner_access import has_any_role_or_server_owner as _has_any_role_or_owner
+from utils.owner_access import is_server_owner as _is_server_owner
 
 try: 
     import aiohttp
@@ -1884,7 +1886,7 @@ def count_message_attachments(messages) -> int:
 
 def is_staff_reviewer(member: discord.Member) -> bool:
     allowed = _LEADERSHIP_ROLE_IDS
-    return any(role.id in allowed for role in member.roles)
+    return _is_server_owner(member) or any(role.id in allowed for role in member.roles)
 
 
 async def safe_dm(user, message: str):
@@ -3822,8 +3824,11 @@ def _hrsvp_availability_slot(slot: dict) -> dict:
 
 
 def _hrsvp_is_staff(user) -> bool:
-    return bool(getattr(getattr(user, "guild_permissions", None), "administrator", False)
-                or any(r.id in _LEADERSHIP_ROLE_IDS for r in getattr(user, "roles", [])))
+    return bool(
+        _is_server_owner(user)
+        or getattr(getattr(user, "guild_permissions", None), "administrator", False)
+        or any(r.id in _LEADERSHIP_ROLE_IDS for r in getattr(user, "roles", []))
+    )
 
 
 def _hrsvp_response_state(day: str) -> tuple:
@@ -3839,7 +3844,7 @@ def _hrsvp_response_state(day: str) -> tuple:
 def _hrsvp_response_error(user, day: str, week: str | None = None) -> str | None:
     if day not in _HRSVP_DAYS:
         return "This meet is no longer available. Refresh the panel."
-    if not any(r.id == HOST_ROLE_ID for r in getattr(user, "roles", [])):
+    if not _is_server_owner(user) and not any(r.id == HOST_ROLE_ID for r in getattr(user, "roles", [])):
         return "Only hosts can use this panel."
     if week is not None and week != _hrsvp_week_key():
         return "The week changed while this form was open. Open a new form from the panel."
@@ -5391,7 +5396,7 @@ async def carreqs(ctx: commands.Context):
 async def postcarreqs(ctx: commands.Context, channel: discord.TextChannel = None):
     """Leadership: post the vehicle requirements + examples into a channel for pinning.
     Usage: !postcarreqs [#channel] (defaults to the current channel)."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in getattr(ctx.author, "roles", [])):
+    if not _is_server_owner(ctx.author) and not any(r.id in _LEADERSHIP_ROLE_IDS for r in getattr(ctx.author, "roles", [])):
         return await ctx.send("🚫 Only leadership can post the pinned requirements.")
     target = channel or ctx.channel
     try:
@@ -6046,7 +6051,7 @@ async def _asched_rsvp_toggle(interaction: discord.Interaction, slot_key: str) -
 @bot.command(name="setschedulebanner", aliases=["schedulebanner", "setschedbanner"])
 async def setschedulebanner(ctx, *, url: str = None):
     """Leadership: set or clear the wide banner image on the weekly schedule embed."""
-    if not any(r.id in _LEADERSHIP_HOST_ROLE_IDS for r in getattr(ctx.author, "roles", [])):
+    if not _is_server_owner(ctx.author) and not any(r.id in _LEADERSHIP_HOST_ROLE_IDS for r in getattr(ctx.author, "roles", [])):
         return await ctx.send("🚫 Only leadership can set the schedule banner.")
     arg = (url or "").strip()
     if not arg and ctx.message.attachments:
@@ -8547,7 +8552,7 @@ class HostFlowView(discord.ui.View):
 
     async def _check_host(self, interaction: discord.Interaction) -> bool:
         roles = getattr(interaction.user, "roles", [])
-        if not any(r.id in _HOSTFLOW_ALLOWED_ROLES for r in roles):
+        if not _is_server_owner(interaction.user) and not any(r.id in _HOSTFLOW_ALLOWED_ROLES for r in roles):
             await interaction.response.send_message("Only hosts can use this panel.", ephemeral=True)
             return False
         now = __import__("asyncio").get_event_loop().time()
@@ -8684,7 +8689,7 @@ async def _hostflow_post_or_refresh() -> None:
 
 @bot.command(name="hostflow")
 async def _hostflow_cmd(ctx: commands.Context):
-    if not any(r.id in _HOSTFLOW_ALLOWED_ROLES for r in ctx.author.roles):
+    if not _is_server_owner(ctx.author) and not any(r.id in _HOSTFLOW_ALLOWED_ROLES for r in ctx.author.roles):
         return
     try:
         await ctx.message.delete()
@@ -8882,7 +8887,7 @@ class _MobileRefreshView(discord.ui.View):
 
 @bot.command(name="postmobilejoin")
 async def _pmobile_join(ctx: commands.Context):
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return
     try:
         await ctx.message.delete()
@@ -8894,7 +8899,7 @@ async def _pmobile_join(ctx: commands.Context):
 
 @bot.command(name="postmobilehost")
 async def _pmobile_host(ctx: commands.Context):
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return
     try:
         await ctx.message.delete()
@@ -8906,7 +8911,7 @@ async def _pmobile_host(ctx: commands.Context):
 
 @bot.command(name="postmobilehub")
 async def _pmobile_hub(ctx: commands.Context):
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return
     try:
         await ctx.message.delete()
@@ -8918,7 +8923,7 @@ async def _pmobile_hub(ctx: commands.Context):
 
 @bot.command(name="postmobileleaderboard")
 async def _pmobile_lb(ctx: commands.Context):
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return
     try:
         await ctx.message.delete()
@@ -8930,7 +8935,7 @@ async def _pmobile_lb(ctx: commands.Context):
 
 @bot.command(name="postmobilesupport")
 async def _pmobile_support(ctx: commands.Context):
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return
     try:
         await ctx.message.delete()
@@ -12647,7 +12652,7 @@ async def setup_jackets(ctx):
     if not isinstance(ctx.author, discord.Member):
         return
     manager_ids = _LEADERSHIP_ROLE_IDS
-    if not any(r.id in manager_ids for r in ctx.author.roles):
+    if not _is_server_owner(ctx.author) and not any(r.id in manager_ids for r in ctx.author.roles):
         return await ctx.send("❌ Manager+ only.", delete_after=5)
 
     all_paths = [("leader", LEADER_JACKET)] + \
@@ -12685,7 +12690,7 @@ async def set_logo(ctx, url: str = ""):
     if not isinstance(ctx.author, discord.Member):
         return
     manager_ids = _LEADERSHIP_ROLE_IDS
-    if not any(r.id in manager_ids for r in ctx.author.roles):
+    if not _is_server_owner(ctx.author) and not any(r.id in manager_ids for r in ctx.author.roles):
         return await ctx.send("❌ Manager+ only.", delete_after=5)
     if not url.startswith("http"):
         return await ctx.send("❌ Provide a valid image URL.\nUsage: `!setlogo https://...`")
@@ -12708,7 +12713,7 @@ async def set_banner(ctx, url: str = ""):
     if not isinstance(ctx.author, discord.Member):
         return
     manager_ids = _LEADERSHIP_ROLE_IDS
-    if not any(r.id in manager_ids for r in ctx.author.roles):
+    if not _is_server_owner(ctx.author) and not any(r.id in manager_ids for r in ctx.author.roles):
         return await ctx.send("❌ Manager+ only.", delete_after=5)
     if not url.startswith("http"):
         return await ctx.send("❌ Provide a valid image URL.\nUsage: `!setbanner https://...`")
@@ -13081,7 +13086,9 @@ def _hp_get_hub_msg_id(data: dict):
 
 def _hp_has_role(member: discord.Member) -> bool:
     ids = {r.id for r in member.roles}
-    return any(rid in ids for rid in (HOST_ROLE_ID, MANAGER_ROLE_ID, CO_LEADER_ROLE_ID, LEADER_ROLE_ID))
+    return _is_server_owner(member) or any(
+        rid in ids for rid in (HOST_ROLE_ID, MANAGER_ROLE_ID, CO_LEADER_ROLE_ID, LEADER_ROLE_ID)
+    )
 
 
 def _hp_utcnow() -> str:
@@ -13883,7 +13890,7 @@ async def _before_session_vc_idle_check():
 
 @bot.command(name="hostperformance")
 async def cmd_hostperformance(ctx: commands.Context):
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     await _hp_post_or_refresh()
     await ctx.reply("Host Performance Hub posted/updated.", mention_author=False)
@@ -13892,7 +13899,7 @@ async def cmd_hostperformance(ctx: commands.Context):
 @bot.command(name="botstatus")
 async def cmd_botstatus(ctx: commands.Context):
     """Staff-only: show loop health, uptime, and key stats."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     try:
         await ctx.message.delete()
@@ -13949,7 +13956,7 @@ async def cmd_botstatus(ctx: commands.Context):
 @bot.command(name="backup")
 async def cmd_backup(ctx: commands.Context):
     """Leadership-only: zip all diff_data JSON files and DM the archive."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     try:
         await ctx.message.delete()
@@ -13981,7 +13988,7 @@ async def cmd_backup(ctx: commands.Context):
 @bot.command(name="hostnoshow")
 async def cmd_host_noshow(ctx: commands.Context):
     """Leadership-only: show roll call meets whose assigned host hasn't started an HP session."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     try:
         await ctx.message.delete()
@@ -14030,7 +14037,7 @@ async def cmd_host_noshow(ctx: commands.Context):
 @bot.command(name="archiverollcall")
 async def cmd_archive_roll_call(ctx: commands.Context):
     """Leadership-only: manually post a roll call summary to staff logs right now."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     try:
         await ctx.message.delete()
@@ -14083,7 +14090,7 @@ async def cmd_archive_roll_call(ctx: commands.Context):
 @bot.command(name="rcstats")
 async def cmd_rc_stats(ctx: commands.Context):
     """Leadership-only: show live roll call response rate for the current week."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     try:
         await ctx.message.delete()
@@ -14156,7 +14163,7 @@ async def cmd_rc_stats(ctx: commands.Context):
 @bot.command(name="hostleaderboard")
 async def cmd_host_leaderboard(ctx: commands.Context):
     """Leadership-only: show hosts ranked by meets hosted (all-time from HP data)."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     try:
         await ctx.message.delete()
@@ -14205,7 +14212,7 @@ async def cmd_host_leaderboard(ctx: commands.Context):
 @bot.command(name="hosthistory")
 async def cmd_host_history(ctx: commands.Context, member: discord.Member = None):
     """Leadership-only: show a host's completed HP sessions."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     if member is None:
         return await ctx.send("Usage: `!hosthistory @user`", delete_after=10)
@@ -14261,7 +14268,7 @@ async def cmd_host_history(ctx: commands.Context, member: discord.Member = None)
 @bot.command(name="sessionlog")
 async def cmd_session_log(ctx: commands.Context):
     """Leadership-only: show the last 10 completed HP sessions across all hosts."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     try:
         await ctx.message.delete()
@@ -14309,7 +14316,7 @@ async def cmd_session_log(ctx: commands.Context):
 @bot.command(name="exportrc")
 async def cmd_export_rc(ctx: commands.Context):
     """Leadership-only: export current roll call responses as a CSV file."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     try:
         await ctx.message.delete()
@@ -14355,7 +14362,7 @@ async def cmd_export_rc(ctx: commands.Context):
 @bot.command(name="crewstats")
 async def cmd_crew_stats(ctx: commands.Context, member: discord.Member = None):
     """Leadership-only: show a crew member's all-time roll call response stats."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     if member is None:
         return await ctx.send("Usage: `!crewstats @user`", delete_after=10)
@@ -14649,7 +14656,7 @@ async def _rc_build_public_reminder(guild, tag_individuals: bool = False):
 @bot.command(name="warn")
 async def cmd_warn(ctx: commands.Context, member: discord.Member = None, *, reason: str = None):
     """Leadership-only: issue a formal warning to a member."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     if member is None or reason is None:
         return await ctx.send("Usage: `!warn @user <reason>`", delete_after=10)
@@ -14719,7 +14726,7 @@ async def cmd_warn(ctx: commands.Context, member: discord.Member = None, *, reas
 @bot.command(name="warnings")
 async def cmd_warnings(ctx: commands.Context, member: discord.Member = None):
     """Leadership-only: view all warnings for a member."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     if member is None:
         return await ctx.send("Usage: `!warnings @user`", delete_after=10)
@@ -14761,7 +14768,7 @@ async def cmd_warnings(ctx: commands.Context, member: discord.Member = None):
 @bot.command(name="hostnote")
 async def cmd_host_note(ctx: commands.Context, member: discord.Member = None, *, note: str = None):
     """Leadership-only: add a private note to a host's profile."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     if member is None or note is None:
         return await ctx.send("Usage: `!hostnote @user <note>`", delete_after=10)
@@ -14785,7 +14792,7 @@ async def cmd_host_note(ctx: commands.Context, member: discord.Member = None, *,
 @bot.command(name="hostprofile")
 async def cmd_host_profile(ctx: commands.Context, member: discord.Member = None):
     """Leadership-only: full host profile — stats, history, warnings, notes."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     if member is None:
         return await ctx.send("Usage: `!hostprofile @user`", delete_after=10)
@@ -14855,7 +14862,7 @@ async def cmd_host_profile(ctx: commands.Context, member: discord.Member = None)
 @bot.command(name="activevc")
 async def cmd_active_vc(ctx: commands.Context):
     """Leadership-only: show all currently active HP session voice channels."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     try:
         await ctx.message.delete()
@@ -14907,7 +14914,7 @@ async def cmd_active_vc(ctx: commands.Context):
 @bot.command(name="hostping")
 async def cmd_host_ping(ctx: commands.Context):
     """Leadership-only: ping all hosts who marked available this week in HRSVP."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     try:
         await ctx.message.delete()
@@ -14950,7 +14957,7 @@ async def cmd_host_ping(ctx: commands.Context):
 @bot.command(name="topattendance")
 async def cmd_top_attendance(ctx: commands.Context):
     """Leadership-only: rank crew by all-time meets attended."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     try:
         await ctx.message.delete()
@@ -14997,7 +15004,7 @@ async def cmd_top_attendance(ctx: commands.Context):
 @bot.command(name="deletewarn")
 async def cmd_deletewarn(ctx: commands.Context, member: discord.Member = None, warn_id: str = None):
     """Leadership-only: delete a warning by its ID."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     if member is None or warn_id is None:
         return await ctx.send("Usage: `!deletewarn @user <warn_id>`", delete_after=10)
@@ -15038,7 +15045,7 @@ async def cmd_deletewarn(ctx: commands.Context, member: discord.Member = None, w
 @bot.command(name="clearnotes")
 async def cmd_clearnotes(ctx: commands.Context, member: discord.Member = None):
     """Leadership-only: wipe all leadership notes for a host."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     if member is None:
         return await ctx.send("Usage: `!clearnotes @user`", delete_after=10)
@@ -15065,7 +15072,7 @@ async def cmd_clearnotes(ctx: commands.Context, member: discord.Member = None):
 @bot.command(name="remindhost")
 async def cmd_remindhost(ctx: commands.Context, member: discord.Member = None):
     """Leadership-only: DM a host reminding them of their meet slot this week."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     if member is None:
         return await ctx.send("Usage: `!remindhost @user`", delete_after=10)
@@ -15118,7 +15125,7 @@ async def cmd_remindhost(ctx: commands.Context, member: discord.Member = None):
 @bot.command(name="exportstats")
 async def cmd_exportstats(ctx: commands.Context):
     """Leadership-only: export all host performance stats as a CSV."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     try:
         await ctx.message.delete()
@@ -15166,7 +15173,7 @@ async def cmd_exportstats(ctx: commands.Context):
 @bot.command(name="hostweekreport")
 async def cmd_hostsummary(ctx: commands.Context):
     """Leadership-only: weekly summary of all host activity."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     try:
         await ctx.message.delete()
@@ -15234,7 +15241,7 @@ async def cmd_hostsummary(ctx: commands.Context):
 @bot.command(name="weeklydigest")
 async def cmd_weeklydigest(ctx: commands.Context):
     """Leadership-only: full weekly digest posted to staff logs."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     try:
         await ctx.message.delete()
@@ -16293,7 +16300,9 @@ class _BlxReviewView(discord.ui.View):
 
     @staticmethod
     def _is_staff(user) -> bool:
-        return any(r.id in _LEADERSHIP_HOST_ROLE_IDS for r in getattr(user, "roles", []))
+        return _is_server_owner(user) or any(
+            r.id in _LEADERSHIP_HOST_ROLE_IDS for r in getattr(user, "roles", [])
+        )
 
     async def _finish(self, interaction: discord.Interaction, note: str):
         st = _blx_load()
@@ -25597,7 +25606,7 @@ def _hp_is_authorized(member) -> bool:
     if not isinstance(member, discord.Member):
         return False
     ids = {r.id for r in member.roles}
-    return HOST_ROLE_ID in ids or bool(ids & _LEADERSHIP_HOST_ROLE_IDS)
+    return _is_server_owner(member) or HOST_ROLE_ID in ids or bool(ids & _LEADERSHIP_HOST_ROLE_IDS)
 
 def _hp_render_embed(state: dict) -> discord.Embed:
     resp = state.get("responses", {}) or {}
@@ -26816,7 +26825,7 @@ class _LobbyPicUploadBtn(discord.ui.Button):
 @bot.command(name="setlobbypics")
 @commands.guild_only()
 async def cmd_set_lobby_pics(ctx, channel: discord.TextChannel = None):
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Staff only.", mention_author=False)
     if channel is None:
         cur = data.get("lobby_highlights_channel_id")
@@ -27544,7 +27553,7 @@ class _RCStrikeConfirmView(discord.ui.View):
 
     async def _handle(self, interaction: discord.Interaction, issue: bool):
         roles = getattr(interaction.user, "roles", [])
-        if not any(r.id in _LEADERSHIP_ROLE_IDS for r in roles):
+        if not _is_server_owner(interaction.user) and not any(r.id in _LEADERSHIP_ROLE_IDS for r in roles):
             return await interaction.response.send_message("Leadership only.", ephemeral=True)
         await interaction.response.defer()
 
@@ -29566,7 +29575,7 @@ def _cs_add_stat(data: Dict[str, Any], user_id: int, field: str, amount: int = 1
 
 
 def _cs_is_color_team(member: discord.Member) -> bool:
-    return any(r.id == COLOR_TEAM_ROLE_ID for r in member.roles)
+    return _is_server_owner(member) or any(r.id == COLOR_TEAM_ROLE_ID for r in member.roles)
 
 
 def _cs_is_color_admin(member: discord.Member) -> bool:
@@ -32978,7 +32987,7 @@ async def _json_backup_loop():
 # Manual trigger
 @bot.command(name="backupnow", aliases=["jsonbackup", "backupjson"])
 async def cmd_backup_now(ctx):
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Leadership only.", mention_author=False)
     msg = await ctx.send("📦 Backing up `diff_data/` to staff logs…")
     ok = await _run_json_backup_once()
@@ -33119,7 +33128,7 @@ async def _run_github_backup_once():
 
 @bot.command(name="githubbackup", aliases=["ghbackup", "backupgh"])
 async def cmd_github_backup(ctx):
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Leadership only.", mention_author=False)
     msg = await ctx.send("☁️ Backing up `diff_data/` to the GitHub `backups` branch…")
     ok, info = await _run_github_backup_once()
@@ -33423,7 +33432,7 @@ async def cmd_me_dashboard(ctx):
 # ─── #8  `!strikepattern @user` — warnings timeline + escalation alert ───
 @bot.command(name="strikepattern", aliases=["warningtimeline", "warntimeline"])
 async def cmd_strike_pattern(ctx, member: discord.Member = None):
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Leadership only.", mention_author=False)
     if member is None:
         return await ctx.send("Usage: `!strikepattern @member`")
@@ -33496,7 +33505,7 @@ async def cmd_strike_pattern(ctx, member: discord.Member = None):
 # ─── #6  `!pulse` — community snapshot ───────────────────────────────────
 @bot.command(name="pulse", aliases=["communitypulse", "diffpulse"])
 async def cmd_pulse(ctx):
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Leadership only.", mention_author=False)
     guild = ctx.guild
     if not guild:
@@ -36450,7 +36459,7 @@ async def my_stats(interaction: discord.Interaction, member: Optional[discord.Me
 @app_commands.describe(amount="Number of messages to delete (1–1000, default 100). Use 0 to delete ALL messages.")
 async def clear_history(interaction: discord.Interaction, amount: int = 100):
     _leadership_ids = {LEADER_ROLE_ID, CO_LEADER_ROLE_ID}
-    if not isinstance(interaction.user, discord.Member) or not any(r.id in _leadership_ids for r in interaction.user.roles):
+    if not isinstance(interaction.user, discord.Member) or not (_is_server_owner(interaction.user) or any(r.id in _leadership_ids for r in interaction.user.roles)):
         return await interaction.response.send_message("Only Leader or Executive can use this command.", ephemeral=True)
     if not isinstance(interaction.channel, discord.TextChannel):
         return await interaction.response.send_message("This command can only be used in a text channel.", ephemeral=True)
@@ -38873,7 +38882,9 @@ class _AppealActionView(discord.ui.View):
             child.disabled = disabled  # type: ignore[union-attr]
 
     def _is_staff(self, member: discord.Member) -> bool:
-        return any(r.id in _LEADERSHIP_HOST_ROLE_IDS for r in member.roles)
+        return _is_server_owner(member) or any(
+            r.id in _LEADERSHIP_HOST_ROLE_IDS for r in member.roles
+        )
 
     @discord.ui.button(label="Accept Appeal", emoji="✅", style=discord.ButtonStyle.success, custom_id="diff_appeal_action_accept")
     async def accept(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
@@ -40290,8 +40301,13 @@ class _AnonRevealView(discord.ui.View):
         custom_id="diff_anon_reveal",
     )
     async def reveal_btn(self, interaction: discord.Interaction, _btn: discord.ui.Button) -> None:
-        if (not isinstance(interaction.user, discord.Member)
-            or not any(r.id in _LEADERSHIP_ROLE_IDS for r in interaction.user.roles)):
+        if (
+            not isinstance(interaction.user, discord.Member)
+            or (
+                not _is_server_owner(interaction.user)
+                and not any(r.id in _LEADERSHIP_ROLE_IDS for r in interaction.user.roles)
+            )
+        ):
             return await interaction.response.send_message(
                 "❌ Only Leadership can reveal anonymous reporters.", ephemeral=True,
             )
@@ -41176,7 +41192,7 @@ async def _staffload_cmd(ctx: commands.Context) -> None:
     """Show open-ticket workload + lifetime avg close time per staff member."""
     if not isinstance(ctx.author, discord.Member):
         return
-    if not any(r.id in _LEADERSHIP_HOST_ROLE_IDS for r in ctx.author.roles):
+    if not _is_server_owner(ctx.author) and not any(r.id in _LEADERSHIP_HOST_ROLE_IDS for r in ctx.author.roles):
         return await ctx.reply("This command is staff-only.", mention_author=False)
     guild = ctx.guild
     if guild is None:
@@ -41602,7 +41618,7 @@ _CANNED_DEFAULTS = {
 }
 
 def _canned_is_staff(member: "discord.Member") -> bool:
-    return any(r.id in _LEADERSHIP_HOST_ROLE_IDS for r in member.roles)
+    return _is_server_owner(member) or any(r.id in _LEADERSHIP_HOST_ROLE_IDS for r in member.roles)
 
 @bot.command(name="canned", aliases=("c", "reply"))
 async def _canned_send_cmd(ctx: commands.Context, key: "str | None" = None) -> None:
@@ -41767,7 +41783,7 @@ async def _csat_report_cmd(ctx: commands.Context) -> None:
     """Per-staff CSAT averages from post-ticket DM ratings."""
     if not isinstance(ctx.author, discord.Member):
         return
-    if not any(r.id in _LEADERSHIP_HOST_ROLE_IDS for r in ctx.author.roles):
+    if not _is_server_owner(ctx.author) and not any(r.id in _LEADERSHIP_HOST_ROLE_IDS for r in ctx.author.roles):
         return
     try:
         await ctx.message.delete()
@@ -42402,7 +42418,7 @@ async def post_support_panel(interaction: discord.Interaction) -> None:
 
 @bot.command(name="refreshsupportpanel")
 async def _refresh_support_panel_cmd(ctx: commands.Context):
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return
     try:
         await ctx.message.delete()
@@ -44295,8 +44311,9 @@ async def lockslot_cmd(
     slot: str,
     action: str,
 ) -> None:
-    if not isinstance(interaction.user, discord.Member) or not any(
-        r.id in _LEADERSHIP_ROLE_IDS for r in interaction.user.roles
+    if not isinstance(interaction.user, discord.Member) or not (
+        _is_server_owner(interaction.user)
+        or any(r.id in _LEADERSHIP_ROLE_IDS for r in interaction.user.roles)
     ):
         return await interaction.response.send_message("Leadership only.", ephemeral=True)
 
@@ -44321,7 +44338,7 @@ async def lockslot_cmd(
 @bot.command(name="unlockslot")
 async def _cmd_unlockslot(ctx: commands.Context, *, slot: str):
     """Unlock a schedule slot — usage: !unlockslot Meet 3"""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.send("Leadership only.", delete_after=6)
     valid = {"Meet 1", "Meet 2", "Meet 3"}
     slot = slot.strip().title()
@@ -44340,7 +44357,7 @@ async def _cmd_unlockslot(ctx: commands.Context, *, slot: str):
 @bot.command(name="lockslot")
 async def _cmd_lockslot(ctx: commands.Context, *, slot: str):
     """Lock a schedule slot — usage: !lockslot Meet 3"""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.send("Leadership only.", delete_after=6)
     valid = {"Meet 1", "Meet 2", "Meet 3"}
     slot = slot.strip().title()
@@ -44388,7 +44405,7 @@ def _asched_stale_locked_slots(schedule: dict) -> list[tuple[str, dict, int]]:
 @bot.command(name="schedcheck")
 async def _cmd_schedcheck(ctx: commands.Context):
     """Flag locked schedule slots whose pinned date is from a prior week (leadership only)."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.send("Leadership only.", delete_after=6)
     schedule = _asched_load()
     stale = _asched_stale_locked_slots(schedule)
@@ -44414,7 +44431,7 @@ async def _cmd_schedcheck(ctx: commands.Context):
 @bot.command(name="clearslot")
 async def _cmd_clearslot(ctx: commands.Context, *, slot: str):
     """Clear all data from a schedule slot and reset it to Open — usage: !clearslot Meet 3"""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.send("Leadership only.", delete_after=6)
     valid = {"Meet 1", "Meet 2", "Meet 3"}
     slot = slot.strip().title()
@@ -44511,7 +44528,7 @@ _JOIN_STAFF_ROLE_IDS = {
 
 
 def _join_is_staff(member: discord.Member) -> bool:
-    return any(r.id in _JOIN_STAFF_ROLE_IDS for r in member.roles)
+    return _is_server_owner(member) or any(r.id in _JOIN_STAFF_ROLE_IDS for r in member.roles)
 
 
 def _join_parse_user_id(topic: str | None) -> str | None:
@@ -48298,7 +48315,7 @@ async def _cmd_postpartnerpanel(ctx: commands.Context):
 @bot.command(name="postmodrecruitment", aliases=["modrecruit", "modapps"])
 async def _cmd_postmodrecruitment(ctx: commands.Context):
     """Post the moderator recruitment embed in the current channel. Leadership only."""
-    if not any(r.id in {LEADER_ROLE_ID, CO_LEADER_ROLE_ID, MANAGER_ROLE_ID,
+    if not _is_server_owner(ctx.author) and not any(r.id in {LEADER_ROLE_ID, CO_LEADER_ROLE_ID, MANAGER_ROLE_ID,
                         SENIOR_ADMIN_ROLE_ID, ADMINISTRATOR_ROLE_ID} for r in ctx.author.roles):
         return await ctx.send("Leadership only.", delete_after=6)
     try:
@@ -48478,7 +48495,9 @@ async def _cmd_partnerfeature(ctx: commands.Context, *, name: str):
 
 @bot.command(name="partnerslist")
 async def _cmd_partnerslist(ctx: commands.Context):
-    if not any(r.id in _JOIN_STAFF_ROLE_IDS for r in ctx.author.roles):
+    if not _is_server_owner(ctx.author) and not any(
+        r.id in _JOIN_STAFF_ROLE_IDS for r in ctx.author.roles
+    ):
         await ctx.send("Staff only.", delete_after=6)
         return
     partners = _pp_get_partners()
@@ -48518,7 +48537,9 @@ async def _cmd_setpartnerchannel(ctx: commands.Context, channel: discord.TextCha
 
 @bot.command(name="partnershiplist")
 async def _cmd_partnershiplist(ctx: commands.Context):
-    if not any(r.id in _JOIN_STAFF_ROLE_IDS for r in ctx.author.roles):
+    if not _is_server_owner(ctx.author) and not any(
+        r.id in _JOIN_STAFF_ROLE_IDS for r in ctx.author.roles
+    ):
         await ctx.send("Staff only.", delete_after=6)
         return
     data = _pp_apps_load()
@@ -48550,7 +48571,9 @@ async def _cmd_partnershiplist(ctx: commands.Context):
 
 @bot.command(name="refreshpartners")
 async def _cmd_refreshpartners(ctx: commands.Context):
-    if not any(r.id in _JOIN_STAFF_ROLE_IDS for r in ctx.author.roles):
+    if not _is_server_owner(ctx.author) and not any(
+        r.id in _JOIN_STAFF_ROLE_IDS for r in ctx.author.roles
+    ):
         await ctx.send("Staff only.", delete_after=6)
         return
     try:
@@ -50345,7 +50368,7 @@ async def __stale_join_alert_task_on_error(error: Exception) -> None:
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def _is_staff_member(member: discord.Member) -> bool:
-    return any(r.id in _LEADERSHIP_ROLE_IDS for r in member.roles)
+    return _is_server_owner(member) or any(r.id in _LEADERSHIP_ROLE_IDS for r in member.roles)
 
 
 @bot.command(name="bulkwarn")
@@ -50934,7 +50957,7 @@ class LeaveSurveyView(discord.ui.View):
 
 
 @bot.command(name="leavedm", aliases=["surveydm"])
-@commands.has_any_role("Founder", "Executive", "Server Operations", "Senior Admin", "Administrator", "Lead Moderator", "Moderator", "Junior Moderator")
+@_has_any_role_or_owner("Founder", "Executive", "Server Operations", "Senior Admin", "Administrator", "Lead Moderator", "Moderator", "Junior Moderator")
 async def _cmd_leave_dm(ctx: commands.Context, user_id: str):
     """Send a leave survey DM to a former member by user ID. Staff only."""
     try:
@@ -51293,7 +51316,7 @@ async def _health_score_update_loop_on_error(error: Exception) -> None:
 @bot.command(name="loopstatus", aliases=["loops", "loophealth"])
 async def _cmd_loop_status(ctx: commands.Context):
     """Show health status of all background loops. Server Operations+ only."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     import time as _t
 
@@ -51372,7 +51395,7 @@ async def _cmd_loop_status(ctx: commands.Context):
 @bot.command(name="bothealth")
 async def _cmd_bot_health(ctx: commands.Context):
     """Full bot health dashboard — loop status, global failsafe, and uptime. Leadership only."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Leadership only.", mention_author=False)
     LOOP_NAMES = [
         "_host_weekly_reminder_loop",
@@ -51535,7 +51558,7 @@ async def _cmd_bot_health(ctx: commands.Context):
 
 # ─── !retentionstats ──────────────────────────────────────────────────────────
 @bot.command(name="retentionstats", aliases=["retstats"])
-@commands.has_any_role("Founder", "Executive", "Server Operations", "Senior Admin", "Administrator", "Lead Moderator", "Moderator", "Junior Moderator")
+@_has_any_role_or_owner("Founder", "Executive", "Server Operations", "Senior Admin", "Administrator", "Lead Moderator", "Moderator", "Junior Moderator")
 async def _cmd_retention_stats(ctx: commands.Context):
     """Detailed retention analytics — drop-off stages, reason tags, survey results. Staff only."""
     async with ctx.typing():
@@ -51610,7 +51633,7 @@ async def _cmd_retention_stats(ctx: commands.Context):
 
 # ─── !memberjourney ───────────────────────────────────────────────────────────
 @bot.command(name="memberjourney", aliases=["journey"])
-@commands.has_any_role("Founder", "Executive", "Server Operations", "Senior Admin", "Administrator", "Lead Moderator", "Moderator", "Junior Moderator")
+@_has_any_role_or_owner("Founder", "Executive", "Server Operations", "Senior Admin", "Administrator", "Lead Moderator", "Moderator", "Junior Moderator")
 async def _cmd_member_journey(ctx: commands.Context, target: discord.Member | None = None):
     """Show the full tracked journey for a member. Staff only. Usage: !memberjourney @user"""
     if not target:
@@ -51703,7 +51726,7 @@ async def _cmd_member_journey(ctx: commands.Context, target: discord.Member | No
 
 # ─── !atriskmembers ───────────────────────────────────────────────────────────
 @bot.command(name="atriskmembers", aliases=["atrisk", "riskcheck"])
-@commands.has_any_role("Founder", "Executive", "Server Operations", "Senior Admin", "Administrator", "Lead Moderator", "Moderator", "Junior Moderator")
+@_has_any_role_or_owner("Founder", "Executive", "Server Operations", "Senior Admin", "Administrator", "Lead Moderator", "Moderator", "Junior Moderator")
 async def _cmd_at_risk_members(ctx: commands.Context):
     """Show members currently flagged as at-risk of leaving. Staff only."""
     guild = ctx.guild
@@ -51789,7 +51812,7 @@ async def _cmd_at_risk_members(ctx: commands.Context):
 # ═══════════════════════════════════════════════════════════════════════════════
 
 @bot.command(name="healthscore", aliases=["score", "hs"])
-@commands.has_any_role("Founder", "Executive", "Server Operations", "Senior Admin", "Administrator", "Lead Moderator", "Moderator", "Junior Moderator")
+@_has_any_role_or_owner("Founder", "Executive", "Server Operations", "Senior Admin", "Administrator", "Lead Moderator", "Moderator", "Junior Moderator")
 async def _cmd_health_score(ctx: commands.Context, target: discord.Member | None = None):
     """Show full health score breakdown for a member. Usage: !healthscore @user"""
     member = target or ctx.author
@@ -51839,7 +51862,7 @@ async def _cmd_health_score(ctx: commands.Context, target: discord.Member | None
 
 
 @bot.command(name="healthleaderboard", aliases=["healthtop", "scoreboard"])
-@commands.has_any_role("Founder", "Executive", "Server Operations", "Senior Admin", "Administrator", "Lead Moderator", "Moderator", "Junior Moderator")
+@_has_any_role_or_owner("Founder", "Executive", "Server Operations", "Senior Admin", "Administrator", "Lead Moderator", "Moderator", "Junior Moderator")
 async def _cmd_health_leaderboard(ctx: commands.Context):
     """Show the top 15 healthiest members by score. Staff only."""
     guild = ctx.guild
@@ -51886,7 +51909,7 @@ async def _cmd_health_leaderboard(ctx: commands.Context):
 
 
 @bot.command(name="healthstats", aliases=["tierstats", "scorestats"])
-@commands.has_any_role("Founder", "Executive", "Server Operations", "Senior Admin", "Administrator", "Lead Moderator", "Moderator", "Junior Moderator")
+@_has_any_role_or_owner("Founder", "Executive", "Server Operations", "Senior Admin", "Administrator", "Lead Moderator", "Moderator", "Junior Moderator")
 async def _cmd_health_stats(ctx: commands.Context):
     """Show server-wide health tier breakdown. Staff only."""
     async with ctx.typing():
@@ -51935,7 +51958,7 @@ async def _cmd_health_stats(ctx: commands.Context):
 
 
 @bot.command(name="ghostmembers", aliases=["ghosts", "deadweight"])
-@commands.has_any_role("Founder", "Executive", "Server Operations", "Senior Admin", "Administrator", "Lead Moderator", "Moderator", "Junior Moderator")
+@_has_any_role_or_owner("Founder", "Executive", "Server Operations", "Senior Admin", "Administrator", "Lead Moderator", "Moderator", "Junior Moderator")
 async def _cmd_ghost_members(ctx: commands.Context):
     """Show Ghost-tier members (score 0–39) who are unlikely to engage. Staff only."""
     guild = ctx.guild
@@ -51995,7 +52018,7 @@ async def _cmd_ghost_members(ctx: commands.Context):
 
 
 @bot.command(name="memberstats", aliases=["retention", "leavestats"])
-@commands.has_any_role(
+@_has_any_role_or_owner(
     "Founder", "Executive", "Server Operations", "Senior Admin", "Administrator", "Lead Moderator", "Moderator", "Junior Moderator",
 )
 async def _cmd_member_stats(ctx: commands.Context):
@@ -52079,7 +52102,7 @@ async def _cmd_member_stats(ctx: commands.Context):
 @bot.command(name="reindex_colors", aliases=["colorfix", "fixcolors"])
 async def cmd_reindex_colors(ctx: commands.Context):
     """Leadership-only: scan the color submissions channel and repair any missing JSON entries."""
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Server Operations+ only.", mention_author=False)
     try:
         await ctx.message.delete()
@@ -52568,7 +52591,7 @@ async def cmd_plan_meet(ctx):
 # Manual test trigger — Leadership only, fires DMs for the next upcoming meet
 @bot.command(name="testmeetreminders", aliases=["testmeetdm"])
 async def cmd_test_meet_reminders(ctx, kind: str = "1h"):
-    if not any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles):
+    if not (_is_server_owner(ctx.author) or any(r.id in _LEADERSHIP_ROLE_IDS for r in ctx.author.roles)):
         return await ctx.reply("Leadership only.", mention_author=False)
     if kind not in ("24h", "1h"):
         return await ctx.send("Usage: `!testmeetreminders 24h` or `!testmeetreminders 1h`")

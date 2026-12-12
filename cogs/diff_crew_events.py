@@ -9,6 +9,7 @@ from typing import Optional
 
 import discord
 from discord.ext import commands
+from utils.owner_access import is_server_owner
 
 # Common timezone abbreviation → UTC offset (minutes)
 _TZ_OFFSETS: dict[str, int] = {
@@ -177,7 +178,7 @@ def _make_event_id() -> str:
 # PERMISSION HELPER
 # =========================================================
 def _is_staff(member: discord.Member) -> bool:
-    if member.guild_permissions.administrator or member.guild_permissions.manage_guild:
+    if is_server_owner(member) or member.guild_permissions.administrator or member.guild_permissions.manage_guild:
         return True
     return any(r.id in STAFF_ROLE_IDS for r in member.roles)
 

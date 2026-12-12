@@ -4,6 +4,7 @@ from typing import Dict, List, Optional, Set
 
 import discord
 from discord.ext import commands
+from utils.owner_access import is_server_owner
 
 # =========================================================
 # CONFIG
@@ -180,7 +181,7 @@ class AvailabilityView(discord.ui.View):
 # =========================================================
 
 def _user_is_manager(member: discord.Member) -> bool:
-    if member.guild_permissions.administrator or member.guild_permissions.manage_guild:
+    if is_server_owner(member) or member.guild_permissions.administrator or member.guild_permissions.manage_guild:
         return True
     return any(role.id in MANAGER_ROLE_IDS for role in member.roles)
 

@@ -31,6 +31,7 @@ from zoneinfo import ZoneInfo
 
 import discord
 from discord.ext import commands
+from utils.owner_access import is_server_owner
 
 # ── Timezone ──────────────────────────────────────────────────────────────────
 _EST = ZoneInfo("America/New_York")
@@ -93,7 +94,8 @@ def _save(path: str, data) -> None:
 def _is_staff(member: discord.Member) -> bool:
     staff_ids = {_LEADER(), _CO_LEADER(), _MANAGER(), _HOST()}
     return (
-        member.guild_permissions.administrator
+        is_server_owner(member)
+        or member.guild_permissions.administrator
         or any(r.id in staff_ids for r in member.roles)
     )
 

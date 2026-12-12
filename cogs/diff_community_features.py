@@ -30,6 +30,7 @@ from zoneinfo import ZoneInfo
 
 import discord
 from discord.ext import commands, tasks
+from utils.owner_access import is_server_owner
 
 _EST_TZ = ZoneInfo("America/New_York")
 
@@ -92,7 +93,9 @@ def _save(path: str, d: dict) -> None:
 
 # ── Shared helpers ────────────────────────────────────────────────────────────
 def _is_staff(member: discord.Member) -> bool:
-    return any(r.id in {_LEADER(), _CO_LEADER(), _MANAGER(), _HOST()} for r in member.roles)
+    return is_server_owner(member) or any(
+        r.id in {_LEADER(), _CO_LEADER(), _MANAGER(), _HOST()} for r in member.roles
+    )
 
 
 def _parse_duration(s: str) -> "timedelta | None":

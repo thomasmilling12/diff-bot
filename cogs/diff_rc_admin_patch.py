@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 
 import discord
 from discord.ext import commands
+from utils.owner_access import is_server_owner
 
 print("[RcAdminPatch] Module loading...")
 
@@ -41,7 +42,7 @@ def _main():
 
 def _is_staff(member: discord.Member) -> bool:
     """Return True if member has any staff role OR administrator permission."""
-    if member.guild_permissions.administrator:
+    if is_server_owner(member) or member.guild_permissions.administrator:
         return True
     return any(r.id in _STAFF_ROLES for r in member.roles)
 

@@ -15,6 +15,7 @@ from pathlib import Path
 
 import discord
 from discord.ext import commands, tasks
+from utils.owner_access import has_any_role_or_server_owner
 
 from utils.cleanup_logic import (
     CLEANUP_CONFIG,
@@ -408,7 +409,7 @@ class CleanupCog(commands.Cog, name="Cleanup"):
     # ══════════════════════════════════════════════════════════════════════════
 
     @commands.command(name="cleanupscan", aliases=["runscan", "forcescan"])
-    @commands.has_any_role("Leader", "Co-Leader", "Manager", "Moderator", "Admin")
+    @has_any_role_or_server_owner("Leader", "Co-Leader", "Manager", "Moderator", "Admin")
     async def cmd_cleanupscan(self, ctx: commands.Context):
         """Manually run the cleanup scan. Staff only."""
         if self.scanning:
@@ -440,7 +441,7 @@ class CleanupCog(commands.Cog, name="Cleanup"):
         await msg.edit(content=None, embed=embed)
 
     @commands.command(name="cleanupqueue", aliases=["reviewqueue", "cqueue"])
-    @commands.has_any_role("Leader", "Co-Leader", "Manager", "Moderator", "Admin")
+    @has_any_role_or_server_owner("Leader", "Co-Leader", "Manager", "Moderator", "Admin")
     async def cmd_cleanupqueue(self, ctx: commands.Context):
         """Show members waiting for staff review. Staff only."""
         rows = get_review_queue()
@@ -490,7 +491,7 @@ class CleanupCog(commands.Cog, name="Cleanup"):
         await ctx.send(embed=embed)
 
     @commands.command(name="recoveries", aliases=["recovered", "recoveredmembers"])
-    @commands.has_any_role("Leader", "Co-Leader", "Manager", "Moderator", "Admin")
+    @has_any_role_or_server_owner("Leader", "Co-Leader", "Manager", "Moderator", "Admin")
     async def cmd_recoveries(self, ctx: commands.Context):
         """Show recently recovered members. Staff only."""
         rows = get_recoveries()
@@ -528,7 +529,7 @@ class CleanupCog(commands.Cog, name="Cleanup"):
         await ctx.send(embed=embed)
 
     @commands.command(name="flagmember", aliases=["manuallyflag", "addflag"])
-    @commands.has_any_role("Leader", "Co-Leader", "Manager", "Moderator", "Admin")
+    @has_any_role_or_server_owner("Leader", "Co-Leader", "Manager", "Moderator", "Admin")
     async def cmd_flagmember(self, ctx: commands.Context, target: discord.Member):
         """Manually flag a member for cleanup review. Staff only."""
         if is_exempt(target):
@@ -566,7 +567,7 @@ class CleanupCog(commands.Cog, name="Cleanup"):
         await self._log_staff(embed)
 
     @commands.command(name="clearflag", aliases=["removeflag", "unflag"])
-    @commands.has_any_role("Leader", "Co-Leader", "Manager", "Moderator", "Admin")
+    @has_any_role_or_server_owner("Leader", "Co-Leader", "Manager", "Moderator", "Admin")
     async def cmd_clearflag(self, ctx: commands.Context, target: discord.Member):
         """Remove a member's cleanup flag. Staff only."""
         removed = clear_flag(target.id)
@@ -591,7 +592,7 @@ class CleanupCog(commands.Cog, name="Cleanup"):
         await self._log_staff(embed)
 
     @commands.command(name="cleanupstats", aliases=["cstats", "flagstats"])
-    @commands.has_any_role("Leader", "Co-Leader", "Manager", "Moderator", "Admin")
+    @has_any_role_or_server_owner("Leader", "Co-Leader", "Manager", "Moderator", "Admin")
     async def cmd_cleanupstats(self, ctx: commands.Context):
         """Show overall cleanup stats and current config. Staff only."""
         stats = get_stats()
